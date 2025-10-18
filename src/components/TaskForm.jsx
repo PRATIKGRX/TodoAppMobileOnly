@@ -35,72 +35,86 @@ const TaskForm = () => {
   const [selectedEndMinute, setSelectedEndMinute] = useState(endMinute);
   const [endPeriod, setEndPeriod] = useState(endPeriodInitial);
   const [alertMsg, setAlertMsg] = useState("");
+  
   const priorityColors = { 1: "#00FF00", 3: "#FFFF00", 5: "#FF0000" };
+  
   const handlePriorityChange = (value) => {
     const val = parseInt(value);
     let snappedVal = val < 2 ? 1 : val < 4 ? 3 : 5;
     setPriority(priorityColors[snappedVal]);
   };
 
-  const handleSubmit = (e) => {
-  e.preventDefault();
-
-  if (taskName.trim() === "") {
-    setAlertMsg("Task name cannot be empty!");
-    return; // 👈 ADD THIS LINE
-  } else {
-    setAlertMsg("");
-  }
-
-  // Convert times to total minutes
-  const startTotal =
-    ((selectedHour % 12) + (period === "PM" ? 12 : 0)) * 60 + selectedMinute;
-  const endTotal =
-    ((selectedEndHour % 12) + (endPeriod === "PM" ? 12 : 0)) * 60 +
-    selectedEndMinute;
-
-  if (endTotal <= startTotal) {
-    alert("End time must be after start time!");
-    return;
-  }
-
-  const newTask = {
-    id: Date.now(),
-    taskName,
-    taskDescription,
-    priority,
-    startTime: `${String(selectedHour).padStart(2, "0")}:${String(
-      selectedMinute
-    ).padStart(2, "0")} ${period}`,
-    endTime: `${String(selectedEndHour).padStart(2, "0")}:${String(
-      selectedEndMinute
-    ).padStart(2, "0")} ${endPeriod}`,
-    completedTask: false,
+  // Helper to convert 12-hour time to minutes from midnight
+  const timeToMinutes = (hour, minute, periodVal) => {
+    const hour24 = periodVal === "AM" ? (hour === 12 ? 0 : hour) : (hour === 12 ? 12 : hour + 12);
+    return hour24 * 60 + minute;
   };
 
-  addTasks(newTask);
-  closeTaskForm();
+  // Get current time in minutes
+  const currentTimeMinutes = currentHour24 * 60 + currentMinute;
+  
+  // Get selected start time in minutes (recalculated on every render)
+  const startTimeMinutes = timeToMinutes(selectedHour, selectedMinute, period);
 
-  // Reset form to defaults
-  setTaskName("");
-  setTaskDescription("");
-  setPriority("#FFDC2E");
-  setSelectedHour(currentHour);
-  setSelectedMinute(currentMinute);
-  setPeriod(currentPeriod);
-  setSelectedEndHour(endHour);
-  setSelectedEndMinute(endMinute);
-  setEndPeriod(endPeriodInitial);
-};
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    if (taskName.trim() === "") {
+      setAlertMsg("Task name cannot be empty!");
+      return;
+    } else {
+      setAlertMsg("");
+    }
+
+    // Convert times to total minutes
+    const startTotal = timeToMinutes(selectedHour, selectedMinute, period);
+    const endTotal = timeToMinutes(selectedEndHour, selectedEndMinute, endPeriod);
+
+    if (endTotal <= startTotal) {
+      setAlertMsg("End time must be after start time!");
+      return;
+    }
+
+    const newTask = {
+      id: Date.now(),
+      taskName,
+      taskDescription,
+      priority,
+      startTime: `${String(selectedHour).padStart(2, "0")}:${String(
+        selectedMinute
+      ).padStart(2, "0")} ${period}`,
+      endTime: `${String(selectedEndHour).padStart(2, "0")}:${String(
+        selectedEndMinute
+      ).padStart(2, "0")} ${endPeriod}`,
+      completedTask: false,
+    };
+
+    addTasks(newTask);
+    closeTaskForm();
+
+    // Reset form to defaults
+    setTaskName("");
+    setTaskDescription("");
+    setPriority("#FFDC2E");
+    setSelectedHour(currentHour);
+    setSelectedMinute(currentMinute);
+    setPeriod(currentPeriod);
+    setSelectedEndHour(endHour);
+    setSelectedEndMinute(endMinute);
+    setEndPeriod(endPeriodInitial);
+    setAlertMsg("");
+  };
 
   const getSliderValue = (color) => {
     return Number(
       Object.keys(priorityColors).find((key) => priorityColors[key] === color)
     );
   };
+  
   const handleFocus = () => {
     setAlertMsg("");
   };
+
   return (
     <div
       className={
@@ -202,7 +216,7 @@ const TaskForm = () => {
 
           {/* Schedule */}
           <p>Schedule</p>
-          <div className="flex gap-4">
+          <div className="flex flex-col gap-4">
             {/* Start Time */}
             <div>
               <p>Start Time</p>
@@ -212,16 +226,19 @@ const TaskForm = () => {
                   onChange={(e) => setSelectedHour(Number(e.target.value))}
                   className="bg-black text-white border border-stone-600 rounded px-2 py-1"
                 >
-                  {hours.map((h) => (
-                    <option
-                      key={h}
-                      value={h}
-                      disabled={period === currentPeriod && h < currentHour}
-                      className="bg-black text-white"
-                    >
-                      {h}
-                    </option>
-                  ))}
+                  {hours.map((h) => {
+                    const testTime = timeToMinutes(h, selectedMinute, period);
+                    return (
+                      <option
+                        key={h}
+                        value={h}
+                        disabled={testTime < currentTimeMinutes}
+                        className="bg-black text-white"
+                      >
+                        {h}
+                      </option>
+                    );
+                  })}
                 </select>
 
                 <select
@@ -229,20 +246,19 @@ const TaskForm = () => {
                   onChange={(e) => setSelectedMinute(Number(e.target.value))}
                   className="bg-black text-white border border-stone-600 rounded px-2 py-1"
                 >
-                  {minutes.map((m) => (
-                    <option
-                      key={m}
-                      value={m}
-                      disabled={
-                        period === currentPeriod &&
-                        selectedHour === currentHour &&
-                        m < currentMinute
-                      }
-                      className="bg-black text-white"
-                    >
-                      {m.toString().padStart(2, "0")}
-                    </option>
-                  ))}
+                  {minutes.map((m) => {
+                    const testTime = timeToMinutes(selectedHour, m, period);
+                    return (
+                      <option
+                        key={m}
+                        value={m}
+                        disabled={testTime < currentTimeMinutes}
+                        className="bg-black text-white"
+                      >
+                        {m.toString().padStart(2, "0")}
+                      </option>
+                    );
+                  })}
                 </select>
 
                 <select
@@ -250,12 +266,19 @@ const TaskForm = () => {
                   onChange={(e) => setPeriod(e.target.value)}
                   className="bg-black text-white border border-stone-600 rounded px-2 py-1"
                 >
-                  <option value="AM" className="bg-black text-white">
-                    AM
-                  </option>
-                  <option value="PM" className="bg-black text-white">
-                    PM
-                  </option>
+                  {["AM", "PM"].map((p) => {
+                    const testTime = timeToMinutes(selectedHour, selectedMinute, p);
+                    return (
+                      <option
+                        key={p}
+                        value={p}
+                        disabled={testTime < currentTimeMinutes}
+                        className="bg-black text-white"
+                      >
+                        {p}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>
@@ -269,11 +292,19 @@ const TaskForm = () => {
                   onChange={(e) => setSelectedEndHour(Number(e.target.value))}
                   className="bg-black text-white border border-stone-600 rounded px-2 py-1"
                 >
-                  {hours.map((h) => (
-                    <option key={h} value={h} className="bg-black text-white">
-                      {h}
-                    </option>
-                  ))}
+                  {hours.map((h) => {
+                    const testTime = timeToMinutes(h, selectedEndMinute, endPeriod);
+                    return (
+                      <option
+                        key={h}
+                        value={h}
+                        disabled={testTime <= startTimeMinutes}
+                        className="bg-black text-white"
+                      >
+                        {h}
+                      </option>
+                    );
+                  })}
                 </select>
 
                 <select
@@ -281,11 +312,19 @@ const TaskForm = () => {
                   onChange={(e) => setSelectedEndMinute(Number(e.target.value))}
                   className="bg-black text-white border border-stone-600 rounded px-2 py-1"
                 >
-                  {minutes.map((m) => (
-                    <option key={m} value={m} className="bg-black text-white">
-                      {m.toString().padStart(2, "0")}
-                    </option>
-                  ))}
+                  {minutes.map((m) => {
+                    const testTime = timeToMinutes(selectedEndHour, m, endPeriod);
+                    return (
+                      <option
+                        key={m}
+                        value={m}
+                        disabled={testTime <= startTimeMinutes}
+                        className="bg-black text-white"
+                      >
+                        {m.toString().padStart(2, "0")}
+                      </option>
+                    );
+                  })}
                 </select>
 
                 <select
@@ -293,12 +332,19 @@ const TaskForm = () => {
                   onChange={(e) => setEndPeriod(e.target.value)}
                   className="bg-black text-white border border-stone-600 rounded px-2 py-1"
                 >
-                  <option value="AM" className="bg-black text-white">
-                    AM
-                  </option>
-                  <option value="PM" className="bg-black text-white">
-                    PM
-                  </option>
+                  {["AM", "PM"].map((p) => {
+                    const testTime = timeToMinutes(selectedEndHour, selectedEndMinute, p);
+                    return (
+                      <option
+                        key={p}
+                        value={p}
+                        disabled={testTime <= startTimeMinutes}
+                        className="bg-black text-white"
+                      >
+                        {p}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>
