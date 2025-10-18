@@ -1,0 +1,20 @@
+{
+  "short_name": "TodoApp",
+  "name": "My Todo App",
+  "icons": [
+    {
+      "src": "/192icon.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/512png.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#FFFFFF",
+  "background_color": "#ffffff"
+}
